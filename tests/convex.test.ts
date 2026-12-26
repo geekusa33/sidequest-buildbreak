@@ -1,0 +1,41 @@
+import {convexTest} from "convex-test";
+import {expect,it,vi,afterEach} from "vitest";
+import schema from "../convex/schema";
+import {api,internal} from "../convex/_generated/api";
+const modules=import.meta.glob("../convex/**/*.{ts,js}");
+const code="a-long-test-only-code-123456789";
+const base={workspace:"a".repeat(64),title:"Example idea",problem:"Track stale data",audience:"Data teams",effort:2,value:4,novelty:3};
+afterEach(()=>{vi.unstubAllEnvs();vi.unstubAllGlobals();vi.useRealTimers()});
+it("persists ideas and separates workspaces",async()=>{
+ const t=convexTest(schema,modules);
+ const id=await t.mutation(api.ideas.add,base);
+ expect((await t.query(api.ideas.list,{workspace:base.workspace}))[0]._id).toBe(id);
+ expect(await t.query(api.ideas.list,{workspace:"b".repeat(64)})).toEqual([]);
+ await expect(t.mutation(api.ideas.park,{id,workspace:"b".repeat(64)})).rejects.toThrow();
+ await t.mutation(api.ideas.park,{id,workspace:base.workspace});
+ expect((await t.query(api.ideas.list,{workspace:base.workspace}))[0].status).toBe("parked");
+});
+it("requires owner code before queuing, deduplicates pending jobs, persists live-shaped evidence",async()=>{
+ vi.stubEnv("SIDEQUEST_RESEARCH_CODE",code);vi.useFakeTimers();
+ const fake=vi.fn(async()=>new Response(JSON.stringify({success:true,data:{web:[{title:"Example",url:"https://example.com/docs",description:"A synthetic search result"}]}}),{status:200}));
+ vi.stubGlobal("fetch",fake);
+ const t=convexTest(schema,modules);const id=await t.mutation(api.ideas.add,base);
+ await expect(t.mutation(api.ideas.research,{id,workspace:base.workspace,researchCode:"incorrect"})).rejects.toThrow();
+ await t.mutation(api.ideas.research,{id,workspace:base.workspace,researchCode:code});
+ await t.mutation(api.ideas.research,{id,workspace:base.workspace,researchCode:code});
+ expect((await t.query(api.ideas.list,{workspace:base.workspace}))[0].status).toBe("researching");
+ await t.finishAllScheduledFunctions(vi.runAllTimers);
+ const [idea]=await t.query(api.ideas.list,{workspace:base.workspace});
+ expect(idea.status).toBe("ready");expect(idea.sources[0].title).toBe("Example");
+ expect(fake).toHaveBeenCalledTimes(1);
+ await expect(t.mutation(internal.ideas.publishDemo,{id})).rejects.toThrow();
+});
+it("records provider failure without fabricating evidence",async()=>{
+ vi.stubEnv("SIDEQUEST_RESEARCH_CODE",code);vi.useFakeTimers();
+ vi.stubGlobal("fetch",vi.fn(async()=>new Response("rate limited",{status:429})));
+ const t=convexTest(schema,modules);const id=await t.mutation(api.ideas.add,base);
+ await t.mutation(api.ideas.research,{id,workspace:base.workspace,researchCode:code});
+ await t.finishAllScheduledFunctions(vi.runAllTimers);
+ const [idea]=await t.query(api.ideas.list,{workspace:base.workspace});
+ expect(idea.status).toBe("failed");expect(idea.sources).toEqual([]);expect(idea.error).toContain("429");
+});
