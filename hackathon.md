@@ -12,7 +12,7 @@
 - **Auth:** Other (random browser workspace capability, owner-only research code; prototype)
 - **AI models:** none
 - **Started:** 2026-12-26T19:59:03Z
-- **Last updated:** 2026-12-26T20:14:37Z
+- **Last updated:** 2026-12-26T20:47:10Z
 
 ## Partner evidence
 - **Convex:** live queue with reactive queries, persisted state and scheduled research (`convex/schema.ts`, `convex/ideas.ts`, `convex/http.ts`, `src/main.tsx`)
@@ -23,4 +23,4 @@
 ### 2026-12-26 - 7eca9bc
 Built the mobile-friendly idea capture, priority queue and evidence view. Added workspace isolation, owner-only research, global daily cap, and a read-only fictional example. Six automated tests pass, including the mocked successful and failed scheduled research workflows.
 
-Deployed the React frontend with a Convex HTTP action and the Convex backend on a temporary cloud development project. Confirmed a fictional idea persisted across a real browser reload. Live scheduled Firecrawl search returned five leads, written back to Convex; verified the public demo query returned the saved sources. Wrong research code was rejected, and a separate workspace could not read the idea. Project ownership claim and contest entry are pending.
+Deployed the React frontend with a Convex HTTP action and the Convex backend on a temporary cloud development project. Confirmed a fictional idea persisted across a real browser reload. Live scheduled Firecrawl search returned five leads, written back to Convex; verified the public demo query returned the saved sources. Wrong research code was rejected, and a separate workspace could not read the idea. Later on December 26, the Sidequest Convex project was claimed by its owner. The same live app returned HTTP 200 and its read-only fictional demo still served the five saved Firecrawl leads. Sidequest was submitted to Build Break Week 2; the entry is in review.
