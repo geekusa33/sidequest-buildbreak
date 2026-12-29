@@ -25,7 +25,9 @@
    - If Firecrawl fails, the idea is marked failed with no made-up evidence. If OpenAI fails, the sources are kept and the error is shown. Both failures are reported to Sentry.
 4. **Decide.** Park, restore or delete ideas. The queue is sorted by your own rubric score; the AI verdict sits beside it, never replacing it.
 
-The signed-out landing page shows one real, clearly fictional example ("Data freshness watchdog") that was researched and judged on the production deployment and published through an internal mutation.
+The signed-out landing page includes a **Try Sidequest** walkthrough with three fictional ideas, one for each outcome (build, validate, park). A real, owner-published Firecrawl/OpenAI result takes precedence over that outcome's clearly labeled illustrative walkthrough. The existing "Data freshness watchdog" result remains available, including its original sources and research date. The demonstration only reads intentionally published examples and performs no new search, AI call, quota update, or workspace write.
+
+To replace illustrative examples with actual saved results, an owner with Convex deployment access can run the existing internal `ideas:seedDemo` mutation with fictional idea data, wait for the scheduled research to complete, then call `ideas:publishDemo` with the returned idea ID. The gallery selects the newest published result for each *actual* verdict; an example is not relabeled to force a particular decision. This owner operation intentionally consumes Firecrawl and OpenAI credits.
 
 ## Run it yourself
 
@@ -36,7 +38,8 @@ Requires Node 22+.
 3. In the Convex dashboard (deployment settings → environment variables) set:
    - `WORKOS_CLIENT_ID`: your WorkOS client ID (public value)
    - `OPENAI_API_KEY`: OpenAI key (server-side only)
-   - optional `FIRECRAWL_API_KEY` (keyless search works but is rate limited), `SENTRY_DSN`, `OPENAI_MODEL`
+   - `FIRECRAWL_API_KEY`: recommended for production and stored **server-side only**; signed-in research uses this key if configured. Keyless access is a limited fallback. Never put the key in a `VITE_` variable or source code.
+   - optional `SENTRY_DSN`, `OPENAI_MODEL`
 4. In WorkOS, add your app's origin as a redirect URI (`https://<deployment>.convex.site/`) and as a CORS origin.
 5. Build the single-page frontend into the Convex HTTP action and deploy:
    ```
@@ -49,7 +52,7 @@ For local frontend development use `npm run dev` with `VITE_CONVEX_URL` set (Aut
 
 ## Tests
 
-`npm test` runs 13 tests with `convex-test` and Vitest: sign-in required, per-user isolation, the full Firecrawl → OpenAI pipeline with mocked providers, dropped fake citations, OpenAI failure keeping sources, Firecrawl failure fabricating nothing, the per-user daily cap, prompt construction and verdict parsing. `npm run build` type-checks and builds.
+`npm test` runs 18 tests with `convex-test` and Vitest: sign-in required, per-user isolation, the full Firecrawl → OpenAI pipeline with mocked providers, dropped fake citations, OpenAI failure keeping sources, Firecrawl failure fabricating nothing, the per-user daily cap, prompt construction and verdict parsing, configured Firecrawl bearer authorization, the read-only public demo query, and rendered demo provenance and outcome selection. `npm run build` type-checks and builds.
 
 ## Privacy and limits
 

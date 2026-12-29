@@ -79,3 +79,39 @@ it("enforces the per-user daily research cap", async () => {
   expect(await as.query(api.ideas.remaining, {})).toBe(0);
   expect(await t.withIdentity(bob).query(api.ideas.remaining, {})).toBe(5);
 });
+
+it("sends configured Firecrawl API key from the server and keeps it out of public data", async () => {
+  vi.stubEnv("FIRECRAWL_API_KEY", "fake-fc-key");
+  vi.stubEnv("OPENAI_API_KEY", "fake-openai-key");
+  vi.useFakeTimers();
+  const fake = stubFetch(() => openai(good));
+  const t = convexTest(schema, modules);
+  const as = t.withIdentity(alice);
+  const id = await as.mutation(api.ideas.add, base);
+  await as.mutation(api.ideas.research, { id });
+  await t.finishAllScheduledFunctions(vi.runAllTimers);
+  expect(fake).toHaveBeenCalledWith("https://api.firecrawl.dev/v2/search", expect.objectContaining({
+    headers: expect.objectContaining({ Authorization: "Bearer fake-fc-key" }),
+  }));
+  expect(JSON.stringify(await as.query(api.ideas.list, {}))).not.toContain("fake-fc-key");
+  expect(await t.query(api.ideas.publicDemos, {})).toEqual([]);
+});
+
+it("allows signed-out demo viewing but never exposes private ideas or starts anonymous research", async () => {
+  const t = convexTest(schema, modules);
+  const id = await t.withIdentity(alice).mutation(api.ideas.add, base);
+  await expect(t.mutation(api.ideas.research, { id })).rejects.toThrow(/sign in/);
+  const demoId = await t.run(async (ctx) => ctx.db.insert("demo", {
+    title: "Published fictional idea", problem: "A sample problem", audience: "A sample audience",
+    sources: [{ title: "Published source", url: "https://example.com", description: "A test source" }],
+    verdict: { ...JSON.parse(good), model: "gpt-test", generatedAt: Date.now() }, researchedAt: Date.now(),
+  }));
+  const fake = vi.fn();
+  vi.stubGlobal("fetch", fake);
+  const demos = await t.query(api.ideas.publicDemos, {});
+  expect(demos.map(x => x._id)).toEqual([demoId]);
+  expect(demos[0].title).toBe("Published fictional idea");
+  expect(await t.query(api.ideas.list, {})).toEqual([]);
+  expect(await t.run(async (ctx) => ctx.db.query("quota").collect())).toEqual([]);
+  expect(fake).not.toHaveBeenCalled();
+});

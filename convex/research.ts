@@ -19,6 +19,7 @@ export const run = internalAction({ args: { id: v.id("ideas") }, handler: async 
       headers: { "Content-Type": "application/json", ...(key ? { Authorization: "Bearer " + key } : {}) },
       body: JSON.stringify({ query: idea.title + " " + idea.problem + " " + idea.audience + " alternatives tools", limit: 5, sources: ["web"] }),
     });
+    if (response.status === 429) throw new Error("Firecrawl quota or rate limit reached (429). Retry later.");
     if (!response.ok) throw new Error("Research provider unavailable (" + response.status + "). Retry later.");
     const result = await response.json();
     if (result?.success === false) throw new Error("Firecrawl returned an unsuccessful response");

@@ -6,43 +6,26 @@ import { ConvexReactClient, useQuery, useMutation, useConvexAuth } from "convex/
 import { AuthKitProvider, useAuth } from "@workos-inc/authkit-react";
 import { ConvexProviderWithAuthKit } from "@convex-dev/workos";
 import { api } from "../convex/_generated/api";
-import type { Doc } from "../convex/_generated/dataModel";
 import { priority, verdict as rubricVerdict } from "./ranking";
+import { DemoSection, VerdictCard, LABEL, type Source } from "./demo";
 import "./style.css";
 
 const convexUrl = import.meta.env.VITE_CONVEX_URL as string | undefined;
 const sentryDsn = import.meta.env.VITE_SENTRY_DSN as string | undefined;
 if (sentryDsn) Sentry.init({ dsn: sentryDsn, environment: import.meta.env.MODE });
 
-type Source = { title: string; url: string; description: string };
-type Verdict = NonNullable<Doc<"ideas">["verdict"]>;
 const initial = { title: "", problem: "", audience: "", effort: 3, value: 3, novelty: 3 };
-const LABEL: Record<Verdict["decision"], string> = { build: "Build a small test", validate: "Validate first", park: "Park it" };
 const STEP: Record<string, string> = { queued: "not researched", researching: "searching the web…", judging: "AI is weighing it…", ready: "verdict ready", failed: "research failed", parked: "parked" };
 
 function Logo() { return <div className="logo"><span className="mark">↯</span> sidequest<span className="dot">.</span></div>; }
-
-function VerdictCard({ v, sources }: { v: Verdict; sources: Source[] }) {
-  return <div className={"verdict " + v.decision}>
-    <div className="vhead"><span className="badge">{LABEL[v.decision]}</span><span className="micro">{v.confidence}% confident · market looks {v.crowdedness}</span></div>
-    <p className="vsum">{v.summary}</p>
-    {v.alternatives.length > 0 && <><h5>Closest alternatives</h5><ul>{v.alternatives.map(a => { const s = sources[a.source]; return s ? <li key={a.source}><a href={s.url} target="_blank" rel="noopener noreferrer">[{a.source}] {s.title} ↗</a> <span>{a.why}</span></li> : null; })}</ul></>}
-    {v.risks.length > 0 && <><h5>Risks</h5><ul>{v.risks.map(r => <li key={r}>{r}</li>)}</ul></>}
-    <h5>Next test</h5><p className="next">{v.nextTest}</p>
-    <p className="micro">AI verdict by {v.model}, grounded only in the search results below and your scores. Check the sources before you decide.</p>
-  </div>;
-}
 
 function Sources({ sources }: { sources: Source[] }) {
   return <div><h4>Firecrawl search results</h4>{!sources.length ? <p>No usable search results. Try a more specific idea.</p> : sources.map((s, i) => <article key={s.url} className="source"><a href={s.url} target="_blank" rel="noopener noreferrer">[{i}] {s.title} ↗</a><p>{s.description.slice(0, 220) || new URL(s.url).hostname}</p></article>)}</div>;
 }
 
 function DemoCard() {
-  const demo = useQuery(api.ideas.publicDemo, {});
-  if (!demo) return null;
-  return <section className="panel demo"><div className="sectiontag">LIVE EXAMPLE / FICTIONAL IDEA</div><h2>{demo.title}</h2><p>{demo.problem}</p>
-    {demo.verdict && <VerdictCard v={demo.verdict} sources={demo.sources} />}
-    <p className="micro">A real Firecrawl search and OpenAI verdict, run {new Date(demo.researchedAt).toLocaleDateString()} and stored in Convex.</p></section>;
+  const records = useQuery(api.ideas.publicDemos, {});
+  return <DemoSection records={records} />;
 }
 
 function SignedOut() {
@@ -50,7 +33,7 @@ function SignedOut() {
   return <>
     <section className="hero"><div className="eyebrow">FOCUS IS A FEATURE</div><h1>Great ideas.<br /><em>Fewer unfinished projects.</em></h1>
       <p>Drop in a side-project idea. Sidequest searches the web for what already exists, then an AI gives you a straight verdict: build it, validate it, or park it.</p>
-      <div className="actions"><button className="primary big" onClick={() => void signIn()}>Sign in to start your queue →</button></div>
+      <div className="actions"><a className="primary big demo-cta" href="#try-sidequest">Try Sidequest ↯</a><button className="secondary big" onClick={() => void signIn()}>Sign in to start your queue →</button></div>
       <p className="micro">Free sign-in with WorkOS AuthKit. Your ideas are private to your account.</p></section>
     <DemoCard />
   </>;

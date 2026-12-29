@@ -106,6 +106,13 @@ export const fail = internalMutation({ args: { id: v.id("ideas"), error: v.strin
 
 export const publicDemo = query({ args: {}, handler: async (ctx) => ctx.db.query("demo").order("desc").first() });
 
+// Read-only, bounded gallery of deliberately published fictional ideas. Never
+// exposes workspace data, schedules research, or touches user quotas.
+export const publicDemos = query({ args: {}, handler: async (ctx) => {
+  const saved = await ctx.db.query("demo").order("desc").take(30);
+  return saved.filter(row => row.verdict && row.sources.length > 0);
+}});
+
 /** Owner-run seeding of the public example: creates a clearly fictional idea under a reserved owner id. */
 export const seedDemo = internalMutation({
   args: { title: v.string(), problem: v.string(), audience: v.string(), effort: v.number(), value: v.number(), novelty: v.number() },

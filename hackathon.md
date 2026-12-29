@@ -43,3 +43,15 @@ serves over HTTPS, the sign-in button reaches the WorkOS AuthKit page, a real Fi
 search plus `gpt-5.4-mini` verdict ran for the fictional "Data freshness watchdog" example
 and was published to the landing page, and a backend test error reached the Sentry
 project.
+
+
+### 2026-12-29 — judge walkthrough candidate
+
+Added a public, signed-out three-outcome walkthrough for fictional ideas. Existing
+saved research is shown with original sources, model and date; manually prepared
+illustrations are labeled as such until additional genuine examples are
+published by the owner. Public reads neither start new research nor modify
+workspace data or quotas. Verified the existing server-side Firecrawl API-key
+authorization and handling of a quota/rate-limit response, including regression
+tests. This is a candidate branch awaiting production deployment; no live
+deployment claim is made here. 18 automated tests and the production build pass.
