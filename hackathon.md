@@ -27,3 +27,5 @@ Deployed the React frontend with a Convex HTTP action and the Convex backend on 
 
 ### 2026-12-29 — Week 3 focus sprint (candidate branch, not deployed)
 Redesigned the decision workspace around a single commitment instead of adding more ideas. Convex now stores an exclusive focus per browser workspace, editable validation experiments and outcomes, and an isolated sample loader that copies captured public Firecrawl research with accurate provenance. The sample does not spend API quota. The dashboard now distinguishes active, researched, validated, and parked ideas, provides a score preview and focus card, and supports queue filters. Nine tests and TypeScript/Vite build passed; live integration and responsive visual verification remain to be done after the owner deploys the candidate. The previous Week 2 entry was withdrawn at Andrew's request; the live deployment remains unchanged.
+
+Handoff QA: added a clean-deployment fallback to the existing checked-in public research snapshot, plus a regression test covering sample evidence, focus and validation persistence with no network call. Ten tests and production build pass. No deployment or main-branch changes.

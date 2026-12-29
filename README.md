@@ -27,7 +27,7 @@ The live test deployment is https://hallowed-gull-45.convex.site/. The project w
 
 ## Week 3 iteration (work-in-progress branch)
 
-The focus sprint adds a single persisted active commitment, a decision workspace with an editable experiment and success criterion, validation outcomes, and a one-click private sample workspace. The sample copies the already-published Firecrawl evidence from Convex; it does not call the external provider, alter the public demo, or expose other workspaces. Live searches retain the server-side owner code and shared daily cap.
+The focus sprint adds a single persisted active commitment, a decision workspace with an editable experiment and success criterion, validation outcomes, and a one-click private sample workspace. The sample copies already-published Firecrawl evidence from Convex, or the checked-in captured public snapshot on a clean deployment; it never calls the external provider, alters the public demo, or exposes other workspaces. Live searches retain the server-side owner code and shared daily cap.
 
 **Judge walkthrough:** In a fresh browser, select **Try the 60-second demo**. Compare three ideas, select the highest-priority item, inspect the labeled captured Firecrawl evidence, choose **Make this my focus**, write or edit a small validation experiment, and save its outcome. Switch focus to another idea, park it, and reload to verify Convex persistence.
 

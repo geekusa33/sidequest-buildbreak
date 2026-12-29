@@ -71,3 +71,19 @@ it("example copies saved public evidence without an external request",async()=>{
  await expect(t.mutation(api.ideas.loadExample,{workspace:base.workspace})).rejects.toThrow();
  expect(await t.query(api.ideas.list,{workspace:"b".repeat(64)})).toEqual([]);
 });
+it("fresh deployment sample has captured public evidence without a seeded demo row",async()=>{
+ const t=convexTest(schema,modules);
+ const fetchSpy=vi.fn(async()=>{throw new Error("Sample must not request Firecrawl")});
+ vi.stubGlobal("fetch",fetchSpy);
+ const id=await t.mutation(api.ideas.loadExample,{workspace:base.workspace});
+ const rows=await t.query(api.ideas.list,{workspace:base.workspace});
+ const idea=rows.find(r=>r._id===id)!;
+ expect(idea.title).toBe("Data freshness watchdog");
+ expect(idea.status).toBe("ready");expect(idea.researchMode).toBe("sample");
+ expect(idea.sources.length).toBeGreaterThan(0);expect(idea.researchedAt).toBeGreaterThan(0);
+ expect(fetchSpy).not.toHaveBeenCalled();
+ await t.mutation(api.ideas.setFocus,{workspace:base.workspace,id});
+ await t.mutation(api.ideas.saveValidation,{workspace:base.workspace,id,experiment:"Interview teams",success:"Two report stale data",outcome:"pending"});
+ expect((await t.query(api.ideas.currentFocus,{workspace:base.workspace}))?.ideaId).toBe(id);
+ expect((await t.query(api.ideas.list,{workspace:base.workspace})).find(r=>r._id===id)?.validation?.experiment).toBe("Interview teams");
+});

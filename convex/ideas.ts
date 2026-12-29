@@ -1,6 +1,7 @@
 import { v } from "convex/values";
 import { query, mutation, internalMutation, internalQuery } from "./_generated/server";
 import { internal } from "./_generated/api";
+import demoSnapshot from "../src/demo-snapshot.json";
 
 const workspace = v.string();
 const validWorkspace = (s: string) => { if(!/^[a-f0-9]{64}$/.test(s)) throw new Error("Invalid workspace"); };
@@ -83,9 +84,12 @@ export const loadExample=mutation({args:{workspace},handler:async(ctx,a)=>{
  validWorkspace(a.workspace);if(a.workspace==="d".repeat(64))throw new Error("Reserved workspace");
  const existing=await ctx.db.query("ideas").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).first();
  if(existing)throw new Error("Example is for an empty workspace");
- const demo=await ctx.db.query("demo").order("desc").first();
+ const published=await ctx.db.query("demo").order("desc").first();
+ // A clean deployment can still demonstrate real, previously captured public leads.
+ // Never issue a new Firecrawl request or use another workspace's data here.
+ const demo=published?.sources.length?published:demoSnapshot;
  const ideas=[
- {title:demo?.title??"Data freshness watchdog",problem:demo?.problem??"Teams discover broken data pipelines too late.",audience:"Data engineering teams",value:5,novelty:4,effort:2,sources:demo?.sources??[],researchMode:"sample" as const,researchAt:demo?.researchedAt},
+ {title:demo.title,problem:demo.problem,audience:"Data engineering teams",value:5,novelty:4,effort:2,sources:demo.sources,researchMode:"sample" as const,researchAt:demo.researchedAt},
  {title:"Weekend meal planner",problem:"Busy parents spend too long planning five weeknight meals.",audience:"Busy parents",value:4,novelty:2,effort:2,sources:[]},
  {title:"Personal productivity operating system",problem:"Ideas and notes are scattered across too many tools.",audience:"Independent builders",value:3,novelty:2,effort:5,sources:[]},
  ];
