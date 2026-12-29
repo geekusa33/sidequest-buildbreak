@@ -39,3 +39,35 @@ it("records provider failure without fabricating evidence",async()=>{
  const [idea]=await t.query(api.ideas.list,{workspace:base.workspace});
  expect(idea.status).toBe("failed");expect(idea.sources).toEqual([]);expect(idea.error).toContain("429");
 });
+it("focus is exclusive, private, and cleared by parking",async()=>{
+ const t=convexTest(schema,modules);
+ const first=await t.mutation(api.ideas.add,base);
+ const second=await t.mutation(api.ideas.add,{...base,title:"Second"});
+ await expect(t.mutation(api.ideas.setFocus,{workspace:"b".repeat(64),id:first})).rejects.toThrow();
+ await t.mutation(api.ideas.setFocus,{workspace:base.workspace,id:first});
+ await t.mutation(api.ideas.setFocus,{workspace:base.workspace,id:second});
+ expect((await t.query(api.ideas.currentFocus,{workspace:base.workspace}))?.ideaId).toBe(second);
+ expect(await t.query(api.ideas.currentFocus,{workspace:"b".repeat(64)})).toBeNull();
+ await t.mutation(api.ideas.park,{workspace:base.workspace,id:second});
+ expect(await t.query(api.ideas.currentFocus,{workspace:base.workspace})).toBeNull();
+ await expect(t.mutation(api.ideas.setFocus,{workspace:base.workspace,id:second})).rejects.toThrow();
+});
+it("stores editable evidence and outcomes without cross-workspace writes", async()=>{
+ const t=convexTest(schema,modules);
+ const id=await t.mutation(api.ideas.add,base);
+ const args={workspace:base.workspace,id,experiment:"Interview three teams",success:"Two report the problem",outcome:"validated" as const};
+ await expect(t.mutation(api.ideas.saveValidation,{...args,workspace:"b".repeat(64)})).rejects.toThrow();
+ await t.mutation(api.ideas.saveValidation,args);
+ expect((await t.query(api.ideas.list,{workspace:base.workspace}))[0].validation?.outcome).toBe("validated");
+});
+it("example copies saved public evidence without an external request",async()=>{
+ const t=convexTest(schema,modules);
+ await t.run(async ctx=>ctx.db.insert("demo",{title:"Data freshness watchdog",problem:"Stale data",sources:[{url:"https://example.com/",title:"Example",description:"Sample"}],researchedAt:123}));
+ const id=await t.mutation(api.ideas.loadExample,{workspace:base.workspace});
+ const rows=await t.query(api.ideas.list,{workspace:base.workspace});
+ expect(rows).toHaveLength(3);
+ expect(rows.find(r=>r._id===id)?.researchMode).toBe("sample");
+ expect(rows.find(r=>r._id===id)?.sources).toHaveLength(1);
+ await expect(t.mutation(api.ideas.loadExample,{workspace:base.workspace})).rejects.toThrow();
+ expect(await t.query(api.ideas.list,{workspace:"b".repeat(64)})).toEqual([]);
+});
