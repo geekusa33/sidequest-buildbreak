@@ -1,26 +1,72 @@
 # Sidequest
-**Great ideas. Fewer unfinished projects.** A Build Break app for triaging side projects: record the problem and audience, assess value, differentiation and effort, research potential alternatives, then decide whether to validate or park the idea.
 
-## Run locally
-Requires Node 22+ and npm.
+**Great ideas. Fewer unfinished projects.** Sidequest helps builders decide which side project deserves their next free evening. Capture an idea, and Sidequest searches the web for what already exists (Firecrawl), then an AI gives a straight verdict grounded in those results (OpenAI): **build a small test**, **validate first**, or **park it**, with the closest alternatives, risks, and one concrete test to run this week.
+
+**Live app:** https://giant-seal-519.convex.site/ (Convex production deployment)
+
+## What's new in the Week 3 version
+
+| | Week 2 | Week 3 |
+|---|---|---|
+| Verdict | Fixed score formula only | OpenAI verdict grounded in the Firecrawl results (structured JSON, citations checked server-side), shown next to the builder's own rubric score |
+| Identity | Random browser token + owner-only research code | Real sign-in with WorkOS AuthKit; Convex verifies the WorkOS JWT and every idea is scoped to its owner |
+| Errors | None | Sentry in the browser (`@sentry/react`) and a server-side Sentry envelope reporter for Firecrawl/OpenAI failures |
+| Hosting | Convex dev deployment | Convex production deployment |
+| Limits | 20 research calls/day for the owner | 5 research runs per user per day, 40 across the app, 60 s cooldown per idea |
+| License / docs | none | MIT, AI-use disclosure, build log |
+
+## How it works
+
+1. **Sign in** with WorkOS AuthKit (`@workos-inc/authkit-react`). `ConvexProviderWithAuthKit` (`@convex-dev/workos`) passes the access token to Convex, and `convex/auth.config.ts` verifies it against WorkOS's JWKS.
+2. **Capture** an idea with a problem, audience and three 1–5 self-scores. Ideas live in a Convex table indexed by the WorkOS user id; queries return only your own.
+3. **Research + AI verdict.** A mutation checks the daily caps and schedules an action (`convex/research.ts`):
+   - Firecrawl v2 search returns up to 5 web results, normalised and de-duplicated (`convex/lib/researchUtils.ts`). The idea moves to `judging` and the UI updates live.
+   - OpenAI (`gpt-5.4-mini` by default, `OPENAI_MODEL` to override) gets the idea, the self-scores and the numbered results, marked as untrusted text, and must answer with a strict JSON schema (`convex/lib/verdict.ts`). The server clamps confidence, keeps at most 3 risks, and drops any citation that doesn't point to a real result, so the verdict can't invent sources.
+   - If Firecrawl fails, the idea is marked failed with no made-up evidence. If OpenAI fails, the sources are kept and the error is shown. Both failures are reported to Sentry.
+4. **Decide.** Park, restore or delete ideas. The queue is sorted by your own rubric score; the AI verdict sits beside it, never replacing it.
+
+The signed-out landing page shows one real, clearly fictional example ("Data freshness watchdog") that was researched and judged on the production deployment and published through an internal mutation.
+
+## Run it yourself
+
+Requires Node 22+.
+
 1. `npm ci`
-2. `npx convex dev` (local or cloud; keep it running). This generates Convex types and writes `VITE_CONVEX_URL` to `.env.local`.
-3. `npm run dev` in a second terminal.
-4. To enable owner-only live research, set a random 24+ character `SIDEQUEST_RESEARCH_CODE` in the **Convex deployment environment**, not frontend Vite variables. Optionally set `FIRECRAWL_API_KEY` there. See Firecrawl's [search API](https://docs.firecrawl.dev/features/search). Without a key, the documented keyless search is subject to provider availability and quotas.
-5. Create an idea, select Research competitors, and enter the owner code. Public visitors without the code cannot spend Firecrawl credits. Research is capped at 20 attempted calls per UTC day across the deployment and runs asynchronously.
+2. `npx convex dev` to create a deployment and generate types.
+3. In the Convex dashboard (deployment settings → environment variables) set:
+   - `WORKOS_CLIENT_ID`: your WorkOS client ID (public value)
+   - `OPENAI_API_KEY`: OpenAI key (server-side only)
+   - optional `FIRECRAWL_API_KEY` (keyless search works but is rate limited), `SENTRY_DSN`, `OPENAI_MODEL`
+4. In WorkOS, add your app's origin as a redirect URI (`https://<deployment>.convex.site/`) and as a CORS origin.
+5. Build the single-page frontend into the Convex HTTP action and deploy:
+   ```
+   VITE_CONVEX_URL=https://<deployment>.convex.cloud VITE_SENTRY_DSN=<browser DSN> npm run build:hosted
+   npx convex deploy
+   ```
+   `convex/http.ts` serves the page at `/` with a strict Content Security Policy (only Convex, WorkOS and Sentry ingest are reachable).
 
-## Privacy and deployment
-The browser generates a random 256-bit workspace token and stores it locally. It acts as a bearer capability for that workspace; this is a hackathon prototype, not production identity or authentication. Never submit sensitive information. Public visitors can try a queue, but should not see other workspaces or access owner research. For a production edition, use proper identity, retention, rate limiting, and deletion.
+For local frontend development use `npm run dev` with `VITE_CONVEX_URL` set (AuthKit dev mode works on localhost).
 
-Convex persists ideas and research state. An internal action calls Firecrawl from the backend and stores normalized source links. No claim is made that these search leads represent a verified competitor analysis. The score uses explicit user inputs (not an AI prediction). Errors are visible instead of being converted into fabricated findings.
+## Tests
 
-The read-only public demonstration can be populated with a real, explicitly fictional workspace run; the internal publishDemo mutation checks the reserved demo workspace and successful live results. No private workspace is publishable through that route. Public deployment and GitHub publication are separate from local testing.
+`npm test` runs 13 tests with `convex-test` and Vitest: sign-in required, per-user isolation, the full Firecrawl → OpenAI pipeline with mocked providers, dropped fake citations, OpenAI failure keeping sources, Firecrawl failure fabricating nothing, the per-user daily cap, prompt construction and verdict parsing. `npm run build` type-checks and builds.
 
-## Test
-`npm test` and `npm run build` after generating Convex types. 
+## Privacy and limits
 
-## Verification on December 26
-The Firecrawl v2 Search API returned HTTP 200 with three real search leads for a fictional data-freshness idea (saved in `src/demo-snapshot.json`). This is a captured search snapshot, not a live persisted Convex run. Six tests (including mocked scheduled workflow and isolation) and a TypeScript/Vite build passed. Local backend setup was not completed; the application was subsequently deployed and tested against the Convex cloud backend as described below.
+- Idea text is sent to Firecrawl (search) and OpenAI (verdict). Don't enter anything sensitive.
+- No secret is in the repository or the browser bundle: API keys live only in Convex environment variables. The WorkOS client ID and Sentry browser DSN are public by design.
+- The browser Sentry SDK sends errors only, with the WorkOS user id and no email.
+- AuthKit runs in dev mode (refresh token in localStorage) because the app is served from a `convex.site` domain without a custom auth domain. A production edition would use a custom domain and cookie sessions.
+- Search results are leads, not a verified competitor analysis. Check the sources before deciding.
 
-## Hosted version
-The live test deployment is https://hallowed-gull-45.convex.site/. The project was claimed by its owner on December 26. After the claim, the live app returned HTTP 200 and five persisted Firecrawl source leads remained available. Sidequest was submitted to Build Break Week 2 and appeared in the [official gallery](https://buildbreak.sh/gallery) on December 26. The React bundle is served by the HTTP action in `convex/http.ts`. To reproduce the bundle use `VITE_CONVEX_URL=<deployment-url> npm run build:hosted`, and deploy the Convex backend using the normal CLI. The generated `convex/hostedBundle.ts` contains only public frontend assets and the public deployment URL. Live tests verified capture/reload persistence, an unauthorized research attempt was rejected, five real source leads persisted from the scheduled backend action, and separate workspace isolation.
+## AI use disclosure
+
+This project was built with AI assistance. The first version (December 26) was built with an AI coding assistant, and the Week 3 upgrade (AI verdicts, WorkOS sign-in, Sentry, production deploy, tests and docs) was written by Hark, an AI assistant, at Andrew Kalik's direction, and reviewed and tested by running it. The app itself uses OpenAI's API at runtime to write verdicts, and labels every verdict as AI-generated with the model name.
+
+## Credits
+
+Built for [Build Break](https://buildbreak.sh) with Convex, Firecrawl, WorkOS and Sentry. AI verdicts by OpenAI. Build log: [hackathon.md](hackathon.md).
+
+## License
+
+[MIT](LICENSE) © 2026 Andrew Kalik

@@ -11,9 +11,12 @@
     "build:hosted": "npm run build && node scripts/embed.mjs"
   },
   "dependencies": {
+    "@convex-dev/workos": "^0.0.3",
+    "@sentry/react": "^11.30.0",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@workos-inc/authkit-react": "^0.16.3",
     "convex": "^1.52.0",
     "convex-test": "^0.0.76",
     "react": "^19.3.1",
