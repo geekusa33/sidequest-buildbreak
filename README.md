@@ -24,3 +24,11 @@ The Firecrawl v2 Search API returned HTTP 200 with three real search leads for a
 
 ## Hosted version
 The live test deployment is https://hallowed-gull-45.convex.site/. The project was claimed by its owner on December 26. After the claim, the live app returned HTTP 200 and five persisted Firecrawl source leads remained available. Sidequest was submitted to Build Break Week 2 and appeared in the [official gallery](https://buildbreak.sh/gallery) on December 26. The React bundle is served by the HTTP action in `convex/http.ts`. To reproduce the bundle use `VITE_CONVEX_URL=<deployment-url> npm run build:hosted`, and deploy the Convex backend using the normal CLI. The generated `convex/hostedBundle.ts` contains only public frontend assets and the public deployment URL. Live tests verified capture/reload persistence, an unauthorized research attempt was rejected, five real source leads persisted from the scheduled backend action, and separate workspace isolation.
+
+## Week 3 iteration (work-in-progress branch)
+
+The focus sprint adds a single persisted active commitment, a decision workspace with an editable experiment and success criterion, validation outcomes, and a one-click private sample workspace. The sample copies the already-published Firecrawl evidence from Convex; it does not call the external provider, alter the public demo, or expose other workspaces. Live searches retain the server-side owner code and shared daily cap.
+
+**Judge walkthrough:** In a fresh browser, select **Try the 60-second demo**. Compare three ideas, select the highest-priority item, inspect the labeled captured Firecrawl evidence, choose **Make this my focus**, write or edit a small validation experiment, and save its outcome. Switch focus to another idea, park it, and reload to verify Convex persistence.
+
+This branch intentionally does not update the deployed site or generated hosted bundle. Before deployment, run `npm ci`, `npm test`, and `npm run build`. Regenerate the hosted bundle with the intended public Convex deployment URL using `VITE_CONVEX_URL=<deployment-url> npm run build:hosted`, then deploy backend and its HTTP action together. New schema fields are optional for older ideas; the focus table is new. Verify the demo, an existing workspace, and mobile layout against the chosen deployment before submitting Week 3.
