@@ -7,8 +7,10 @@ export default defineSchema({
     status: v.union(v.literal("queued"),v.literal("researching"),v.literal("ready"),v.literal("failed"),v.literal("parked")),
     sources: v.array(v.object({title:v.string(),url:v.string(),description:v.string()})),
     researchedAt:v.optional(v.number()), error:v.optional(v.string()), 
+    validation: v.optional(v.object({ experiment: v.string(), success: v.string(), outcome: v.union(v.literal("pending"),v.literal("validated"),v.literal("rethink")) })),
     createdAt: v.number(), researchMode:v.optional(v.union(v.literal("live"),v.literal("sample")))
   }).index("by_workspace", ["workspace"]),
+  focus: defineTable({ workspace: v.string(), ideaId: v.id("ideas"), since: v.number() }).index("by_workspace", ["workspace"]),
   demo: defineTable({title:v.string(),problem:v.string(),sources:v.array(v.object({title:v.string(),url:v.string(),description:v.string()})),researchedAt:v.number()}),
   quota: defineTable({day:v.string(),count:v.number()}).index("by_day",["day"]),
 });
