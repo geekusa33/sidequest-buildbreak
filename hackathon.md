@@ -45,7 +45,7 @@ and was published to the landing page, and a backend test error reached the Sent
 project.
 
 
-### 2026-12-29 — judge walkthrough candidate
+### 2026-12-29 — production judge walkthrough
 
 Added a public, signed-out three-outcome walkthrough for fictional ideas. Existing
 saved research is shown with original sources, model and date; manually prepared
@@ -53,5 +53,8 @@ illustrations are labeled as such until additional genuine examples are
 published by the owner. Public reads neither start new research nor modify
 workspace data or quotas. Verified the existing server-side Firecrawl API-key
 authorization and handling of a quota/rate-limit response, including regression
-tests. This is a candidate branch awaiting production deployment; no live
-deployment claim is made here. 18 automated tests and the production build pass.
+tests. 18 automated tests and the production-targeted hosted build pass.
+
+Released the tested walkthrough to `giant-seal-519` from commit [`2aa971c`](https://github.com/geekusa33/sidequest-buildbreak/commit/2aa971cdcbe33b92adc3a54011114edd1b2e8580). The [live signed-out walkthrough](https://giant-seal-519.convex.site/#try-sidequest) was verified in an anonymous browser: all three selections switch correctly, the original sourced example remains available, and example switching created no new Firecrawl requests or charges. The two illustrative examples are intentionally not represented as live AI analyses.
+
+Configured a server-side, search-only Firecrawl API key for the production deployment. A separate fictional Iceberg schema drift watchdog evaluation produced a real `Validate first` verdict; the Firecrawl activity log matched the exact search and recorded a two-credit charge. The temporary deploy credential was revoked after the successful deployment. Source code remains on the dedicated `week3-judge-demo` branch; no merge to `main` was performed.
