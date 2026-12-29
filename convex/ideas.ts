@@ -20,6 +20,7 @@ export const research = mutation({args:{workspace,id:v.id("ideas"),researchCode:
  const code=process.env.SIDEQUEST_RESEARCH_CODE;
  if(!code||code.length<24||a.researchCode!==code)throw new Error("Live research is restricted to the workspace owner. Use the public demo for a walkthrough.");
  if(idea.status==="researching")return;
+ if(idea.status==="parked")throw new Error("Restore this idea before researching");
  if(idea.researchedAt && Date.now()-idea.researchedAt<60000)throw new Error("Wait a minute before retrying");
  // Global cap protects the contest demo's credentials. Failed calls count as well.
  const day=new Date().toISOString().slice(0,10);const row=await ctx.db.query("quota").withIndex("by_day",q=>q.eq("day",day)).unique();
@@ -32,6 +33,7 @@ export const park = mutation({args:{workspace,id:v.id("ideas")},handler:async(ct
  validWorkspace(a.workspace);const idea=await ctx.db.get(a.id);if(!idea||idea.workspace!==a.workspace)throw new Error("Idea not found");
  if(idea.status==="researching")throw new Error("Let research finish first");
  await ctx.db.patch(a.id,{status:idea.status==="parked"?(idea.sources.length?"ready":"queued"):"parked"});
+ if(idea.status!=="parked"){const current=await ctx.db.query("focus").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).unique();if(current?.ideaId===a.id)await ctx.db.delete(current._id);}
 }});
 export const readInternal=internalQuery({args:{id:v.id("ideas")},handler:async(ctx,a)=>ctx.db.get(a.id)});
 const source=v.object({title:v.string(),url:v.string(),description:v.string()});
@@ -49,4 +51,49 @@ export const publishDemo=internalMutation({args:{id:v.id("ideas")},handler:async
  if(!idea||idea.workspace!=="d".repeat(64)||idea.status!=="ready"||idea.researchMode!=="live"||!idea.researchedAt)throw new Error("Only a completed fictional demo workspace may be published");
  if(!idea.sources.length)throw new Error("No source evidence to publish");
  return await ctx.db.insert("demo",{title:idea.title,problem:idea.problem,sources:idea.sources,researchedAt:idea.researchedAt});
+}});
+
+/** One intentional commitment per workspace, even when two tabs choose at once. */
+export const currentFocus=query({args:{workspace},handler:async(ctx,a)=>{
+ validWorkspace(a.workspace);
+ const row=await ctx.db.query("focus").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).unique();
+ if(!row)return null;
+ const idea=await ctx.db.get(row.ideaId);
+ return idea&&idea.workspace===a.workspace&&idea.status!=="parked"?{ideaId:row.ideaId,since:row.since}:null;
+}});
+export const setFocus=mutation({args:{workspace,id:v.id("ideas")},handler:async(ctx,a)=>{
+ validWorkspace(a.workspace);const idea=await ctx.db.get(a.id);
+ if(!idea||idea.workspace!==a.workspace||idea.status==="parked")throw new Error("Choose an active idea from this workspace");
+ const current=await ctx.db.query("focus").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).unique();
+ if(current?.ideaId===a.id)return;
+ const value={workspace:a.workspace,ideaId:a.id,since:Date.now()};
+ if(current)await ctx.db.replace(current._id,value);else await ctx.db.insert("focus",value);
+}});
+export const clearFocus=mutation({args:{workspace},handler:async(ctx,a)=>{
+ validWorkspace(a.workspace);const current=await ctx.db.query("focus").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).unique();
+ if(current)await ctx.db.delete(current._id);
+}});
+export const saveValidation=mutation({args:{workspace,id:v.id("ideas"),experiment:v.string(),success:v.string(),outcome:v.union(v.literal("pending"),v.literal("validated"),v.literal("rethink"))},handler:async(ctx,a)=>{
+ validWorkspace(a.workspace);const idea=await ctx.db.get(a.id);
+ if(!idea||idea.workspace!==a.workspace)throw new Error("Idea not found");
+ await ctx.db.patch(a.id,{validation:{experiment:clean(a.experiment,240),success:clean(a.success,240),outcome:a.outcome}});
+}});
+/** A private per-browser sample workspace. Never spends Firecrawl credits. */
+export const loadExample=mutation({args:{workspace},handler:async(ctx,a)=>{
+ validWorkspace(a.workspace);if(a.workspace==="d".repeat(64))throw new Error("Reserved workspace");
+ const existing=await ctx.db.query("ideas").withIndex("by_workspace",q=>q.eq("workspace",a.workspace)).first();
+ if(existing)throw new Error("Example is for an empty workspace");
+ const demo=await ctx.db.query("demo").order("desc").first();
+ const ideas=[
+ {title:demo?.title??"Data freshness watchdog",problem:demo?.problem??"Teams discover broken data pipelines too late.",audience:"Data engineering teams",value:5,novelty:4,effort:2,sources:demo?.sources??[],researchMode:"sample" as const,researchAt:demo?.researchedAt},
+ {title:"Weekend meal planner",problem:"Busy parents spend too long planning five weeknight meals.",audience:"Busy parents",value:4,novelty:2,effort:2,sources:[]},
+ {title:"Personal productivity operating system",problem:"Ideas and notes are scattered across too many tools.",audience:"Independent builders",value:3,novelty:2,effort:5,sources:[]},
+ ];
+ let first;
+ for(const entry of ideas){
+ const {researchAt,...fields}=entry;
+ const id=await ctx.db.insert("ideas",{...fields,workspace:a.workspace,status:entry.sources.length?"ready":"queued",createdAt:Date.now(),...(researchAt?{researchedAt:researchAt}:{})});
+ if(!first)first=id;
+ }
+ return first!;
 }});
